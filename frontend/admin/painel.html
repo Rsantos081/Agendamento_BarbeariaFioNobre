@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel | Fio Nobre</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="topo-conteudo">
+      <div class="logo">✂ <span>Fio Nobre</span> · Painel</div>
+      <div class="barra-acoes">
+        <span class="badge" id="badge-pendentes" title="Pedidos aguardando sua confirmação">
+          🔔 Pendentes <span class="numero" id="num-pendentes">0</span>
+        </span>
+        <span class="subtitulo" id="usuario-logado"></span>
+        <button class="btn btn-secundario btn-pequeno" id="btn-sair">Sair</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <div class="cal-cabecalho">
+        <button class="btn btn-secundario btn-pequeno" id="mes-anterior" aria-label="Mês anterior">‹</button>
+        <h3 id="titulo-mes">—</h3>
+        <button class="btn btn-secundario btn-pequeno" id="mes-seguinte" aria-label="Próximo mês">›</button>
+      </div>
+
+      <div class="resumo-mes">
+        <div class="item"><strong id="tot-geral">0</strong>Total no mês</div>
+        <div class="item pendente"><strong id="tot-pendente">0</strong>Pendentes</div>
+        <div class="item confirmado"><strong id="tot-confirmado">0</strong>Confirmados</div>
+        <div class="item cancelado"><strong id="tot-cancelado">0</strong>Cancelados</div>
+      </div>
+
+      <div class="filtros" id="filtros">
+        <button class="filtro ativo" data-status="todos">Todos</button>
+        <button class="filtro" data-status="pendente">Pendentes</button>
+        <button class="filtro" data-status="confirmado">Confirmados</button>
+        <button class="filtro" data-status="cancelado">Cancelados</button>
+      </div>
+
+      <div id="alerta"></div>
+      <div id="lista-dias"><p class="vazio-msg">Carregando...</p></div>
+    </section>
+  </main>
+
+  <!-- Modal: editor da mensagem do WhatsApp (abre antes de enviar) -->
+  <div class="modal-fundo oculto" id="modal-mensagem" role="dialog" aria-modal="true" aria-labelledby="msg-titulo">
+    <div class="card modal modal-largo">
+      <h2 id="msg-titulo"></h2>
+      <div class="resumo" id="msg-resumo"></div>
+      <p class="subtitulo" id="msg-texto"></p>
+
+      <div class="campo">
+        <label for="msg-editor">
+          Mensagem para <strong id="msg-destino"></strong>
+          <span class="dica">— edite à vontade antes de enviar</span>
+        </label>
+        <textarea id="msg-editor" rows="10" maxlength="1500"></textarea>
+        <div class="contador"><span id="msg-contador">0</span>/1500</div>
+      </div>
+
+      <div class="acoes">
+        <a class="btn btn-whatsapp" id="msg-enviar" target="_blank" rel="noopener noreferrer">📲 Enviar no WhatsApp</a>
+        <div class="acoes-linha">
+          <button class="btn btn-secundario" id="msg-restaurar" type="button">↺ Restaurar texto</button>
+          <button class="btn btn-secundario" id="msg-fechar" type="button">Fechar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: remarcação -->
+  <div class="modal-fundo oculto" id="modal-remarcar" role="dialog" aria-modal="true" aria-labelledby="rem-titulo">
+    <div class="card modal modal-largo">
+      <h2 id="rem-titulo">🔄 Remarcar agendamento</h2>
+      <div class="resumo" id="rem-resumo"></div>
+
+      <div class="campo">
+        <label for="rem-data">Nova data</label>
+        <input type="date" id="rem-data">
+      </div>
+
+      <div class="legenda">
+        <span><i style="background:var(--livre)"></i>Livre</span>
+        <span><i style="background:var(--pendente)"></i>Aguardando</span>
+        <span><i style="background:var(--ocupado)"></i>Ocupado</span>
+        <span><i style="background:var(--indisponivel)"></i>Indisponível</span>
+      </div>
+      <div id="rem-alerta"></div>
+      <div class="horarios" id="rem-horarios"><p class="vazio-msg">Escolha uma data.</p></div>
+
+      <div class="acoes">
+        <button class="btn btn-primario" id="rem-confirmar" type="button" disabled>Confirmar remarcação</button>
+        <button class="btn btn-secundario" id="rem-cancelar" type="button">Voltar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast oculto" id="toast"></div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/painel.js"></script>
+</body>
+</html>

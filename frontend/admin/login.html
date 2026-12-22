@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login | Painel Fio Nobre</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="topo-conteudo">
+      <div class="logo">✂ <span>Fio Nobre</span> · Painel</div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card login-box">
+      <h2>🔒 Acesso do barbeiro</h2>
+      <div id="alerta"></div>
+      <form id="form-login">
+        <div class="campo">
+          <label for="usuario">Usuário</label>
+          <input type="text" id="usuario" autocomplete="username" required>
+        </div>
+        <div class="campo">
+          <label for="senha">Senha</label>
+          <input type="password" id="senha" autocomplete="current-password" required>
+        </div>
+        <button type="submit" class="btn btn-primario btn-bloco" id="btn-entrar">Entrar</button>
+      </form>
+    </section>
+  </main>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/login.js"></script>
+</body>
+</html>

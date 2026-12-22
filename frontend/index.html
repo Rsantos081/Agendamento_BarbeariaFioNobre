@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agende seu horário | Fio Nobre Barbearia</title>
+  <!-- Ícones vetoriais (Font Awesome 6) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
+        crossorigin="anonymous" referrerpolicy="no-referrer">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="topo-conteudo">
+      <div class="marca">
+        <!-- src definido pelo LOGO_URL em js/cliente.js -->
+        <img class="marca-logo" id="logo-topo" alt="Logo da Fio Nobre Barbearia" width="56" height="56">
+        <div class="marca-texto">
+          <div class="logo"><span>Fio Nobre</span> Barbearia</div>
+          <div class="subtitulo">Agende seu horário em poucos cliques</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="fluxo">
+      <!-- PASSO 1: Serviço -->
+      <section class="card" id="passo-servico">
+        <h2><span class="passo">1</span> Nossos valores</h2>
+        <div class="lista-cortes" id="lista-servicos">
+          <p class="vazio-msg">Carregando serviços...</p>
+        </div>
+
+        <!-- Planos mensalistas (preenchido pelo cliente.js; some se não houver planos) -->
+        <div class="mensalistas oculto" id="area-mensalistas">
+          <div class="mensalistas-cabecalho">
+            <h3><i class="fa-solid fa-crown" aria-hidden="true"></i> Mensalistas</h3>
+            <p>Cuidado em dia, com condições especiais.</p>
+            <span class="mensalistas-aviso">
+              <i class="fa-solid fa-gift" aria-hidden="true"></i>
+              Design de sobrancelha incluso para todos os mensalistas
+            </span>
+          </div>
+          <div class="lista-cortes" id="lista-mensalistas"></div>
+        </div>
+      </section>
+
+      <!-- PASSO 2: Data e horário -->
+      <section class="card desabilitado" id="passo-data">
+        <h2><span class="passo">2</span> Escolha a data e o horário</h2>
+
+        <!-- Aviso dos dias do serviço escolhido (preenchido pelo cliente.js) -->
+        <div id="aviso-dias-servico" class="aviso-dias oculto" role="status"></div>
+
+        <div class="cal-cabecalho">
+          <button class="btn btn-secundario btn-pequeno" id="mes-anterior" aria-label="Mês anterior">‹</button>
+          <h3 id="titulo-mes">—</h3>
+          <button class="btn btn-secundario btn-pequeno" id="mes-seguinte" aria-label="Próximo mês">›</button>
+        </div>
+        <div class="cal-grade" id="calendario"></div>
+
+        <div id="area-horarios" class="oculto">
+          <h3 style="margin-top:20px;font-size:1rem;" id="titulo-dia"></h3>
+          <div class="legenda">
+            <span><i style="background:var(--livre)"></i>Livre</span>
+            <span><i style="background:var(--pendente)"></i>Aguardando confirmação</span>
+            <span><i style="background:var(--ocupado)"></i>Ocupado</span>
+            <span><i style="background:var(--indisponivel)"></i>Indisponível</span>
+          </div>
+          <div id="alerta-horarios"></div>
+          <div class="horarios" id="lista-horarios"></div>
+        </div>
+      </section>
+
+      <!-- PASSO 3: Dados -->
+      <section class="card desabilitado" id="passo-dados">
+        <h2><span class="passo">3</span> Seus dados</h2>
+        <div class="resumo" id="resumo">Selecione serviço, data e horário.</div>
+        <div id="alerta-form"></div>
+        <form id="form-agendamento" novalidate>
+          <div class="campo">
+            <label for="nome">Nome</label>
+            <input type="text" id="nome" maxlength="100" autocomplete="name" placeholder="Seu nome" required>
+          </div>
+          <div class="campo">
+            <label for="whatsapp">WhatsApp (com DDD)</label>
+            <input type="tel" id="whatsapp" maxlength="16" autocomplete="tel" placeholder="(11) 99999-8888" required>
+          </div>
+          <button type="submit" class="btn btn-primario btn-bloco" id="btn-enviar">Solicitar agendamento</button>
+        </form>
+      </section>
+    </div>
+
+    <!-- SUCESSO -->
+    <section class="card sucesso oculto" id="tela-sucesso">
+      <div class="icone">⏳</div>
+      <h2>Aguardando confirmação do barbeiro</h2>
+      <p>Seu horário está <strong>reservado</strong> enquanto o barbeiro analisa o pedido.<br>
+         Envie os dados pelo WhatsApp para agilizar a confirmação.</p>
+      <div class="resumo" id="resumo-final" style="text-align:left"></div>
+      <div class="acoes">
+        <a class="btn btn-whatsapp" id="btn-whatsapp" target="_blank" rel="noopener">
+          📲 Enviar pedido pelo WhatsApp
+        </a>
+        <button class="btn btn-secundario" id="btn-novo">Fazer outro agendamento</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- DETALHES DO ESTABELECIMENTO E CONTATO -->
+  <footer class="rodape" id="estabelecimento">
+    <div class="rodape-conteudo">
+      <h2 class="rodape-titulo"><i class="fa-solid fa-store" aria-hidden="true"></i> <span id="info-nome">Fio Nobre Barbearia</span></h2>
+      <p class="rodape-subtitulo">Detalhes e contato</p>
+
+      <div class="info-grade">
+        <div class="info-bloco">
+          <h3><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Localização</h3>
+          <div id="info-endereco"><p class="vazio-msg">Carregando...</p></div>
+        </div>
+
+        <div class="info-bloco">
+          <h3><i class="fa-regular fa-clock" aria-hidden="true"></i> Atendimento</h3>
+          <ul class="lista-horarios" id="info-atendimento"></ul>
+        </div>
+
+        <div class="info-bloco">
+          <h3><i class="fa-solid fa-wallet" aria-hidden="true"></i> Formas de pagamento</h3>
+          <ul class="lista-pagamentos" id="info-pagamentos"></ul>
+        </div>
+
+        <div class="info-bloco">
+          <h3><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Redes sociais</h3>
+          <div class="redes" id="info-redes"></div>
+        </div>
+      </div>
+
+      <p class="contato" id="info-contato"></p>
+    </div>
+  </footer>
+
+  <script src="js/api.js"></script>
+  <script src="js/cliente.js"></script>
+</body>
+</html>
