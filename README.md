@@ -1,4 +1,4 @@
-# ✂ Sistema de Agendamento — Fio Nobre
+# Sistema de Agendamento — Fio Nobre
 
 Sistema web de agendamento com duas interfaces:
 
