@@ -74,8 +74,6 @@ class Config:
         if f.strip()
     ]
     INSTAGRAM_URL = os.getenv("INSTAGRAM_URL", "")
-    FACEBOOK_URL = os.getenv("FACEBOOK_URL", "")
-    TIKTOK_URL = os.getenv("TIKTOK_URL", "")
 
     # CORS
     CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]

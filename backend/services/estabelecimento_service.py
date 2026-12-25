@@ -56,8 +56,6 @@ def dados_estabelecimento() -> dict:
     redes = []
     for nome, chave, icone in (
         ("Instagram", "INSTAGRAM_URL", "instagram"),
-        ("Facebook", "FACEBOOK_URL", "facebook"),
-        ("TikTok", "TIKTOK_URL", "tiktok"),
     ):
         if cfg[chave]:
             # "https://www.instagram.com/fn_fionobrebarber/" -> "@fn_fionobrebarber"
