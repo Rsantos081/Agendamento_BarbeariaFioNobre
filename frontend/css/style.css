@@ -263,8 +263,6 @@ a { color: var(--ouro); }
 .rede-perfil:hover .rede.instagram { background: linear-gradient(45deg, #f09433, #dc2743, #bc1888); }
 .rodape-subtitulo { color: var(--texto-2); margin: -12px 0 18px; font-size: .95rem; }
 .rede.instagram:hover { background: linear-gradient(45deg, #f09433, #dc2743, #bc1888); }
-.rede.facebook:hover { background: #1877f2; }
-.rede.tiktok:hover { background: #111; box-shadow: -2px -2px 0 #25f4ee, 2px 2px 0 #fe2c55; }
 
 .contato {
   margin-top: 18px; text-align: center; color: var(--texto-2); font-size: .98rem;

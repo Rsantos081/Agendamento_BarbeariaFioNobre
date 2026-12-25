@@ -72,7 +72,7 @@ frontend/                index.html (cliente), admin/ (login + painel), css/, js
 | `CORS_ORIGINS` | `http://127.0.0.1:5500` | Origens permitidas (separadas por vírgula) |
 | `ENDERECO` | `Rua X, 123 - Centro, Cidade - UF` | Vira link para o Google Maps no rodapé |
 | `FORMAS_PAGAMENTO` | `Dinheiro,Cartão de Crédito,Cartão de Débito,Pix` | Separadas por vírgula |
-| `INSTAGRAM_URL` / `FACEBOOK_URL` / `TIKTOK_URL` | `https://www.instagram.com/...` | Vazio = ícone escondido |
+| `INSTAGRAM_URL` | `https://www.instagram.com/...` | Vazio = ícone escondido |
 
 **Logo dos cards de serviço:** edite a constante `LOGO_URL` no topo de `frontend/js/cliente.js`.
 Enquanto não houver URL (ou se a imagem falhar), aparece um ícone de tesoura.

@@ -432,28 +432,17 @@ async function carregarEstabelecimento() {
     ...info.formas_pagamento.map((f) => el("li", {}, icone(iconePagamento(f)), f)),
   );
 
-  // Redes sociais: o Instagram aparece em destaque com o @ do perfil
+  // Redes sociais: só o Instagram, com o @ do perfil
   const insta = info.redes_sociais.find((r) => r.icone === "instagram");
-  const outras = info.redes_sociais.filter((r) => r !== insta);
   $("info-redes").replaceChildren(
-    ...(info.redes_sociais.length
+    ...(insta
       ? [
-          insta && el("a", {
+          el("a", {
               class: "rede-perfil", href: insta.url, ...LINK_EXTERNO,
               title: `Abrir ${insta.usuario} no Instagram`,
             },
             el("span", { class: "rede instagram" }, icone("fa-brands fa-instagram")),
             el("span", {}, insta.usuario),
-          ),
-          outras.length > 0 && el("div", { class: "redes" },
-            outras.map((r) =>
-              el("a", {
-                  class: `rede ${r.icone}`, href: r.url, ...LINK_EXTERNO,
-                  "aria-label": r.nome, title: r.nome,
-                },
-                icone(`fa-brands fa-${r.icone}`),
-              ),
-            ),
           ),
         ]
       : [el("p", { class: "vazio-msg" }, "Em breve.")]),
