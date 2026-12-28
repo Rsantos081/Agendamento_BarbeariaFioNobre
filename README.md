@@ -74,7 +74,7 @@ frontend/                index.html (cliente), admin/ (login + painel), css/, js
 | `DB_SSL` / `DB_SSL_CA` | `0` / vazio | `1` se o banco online exigir TLS / certificado do provedor |
 | `FUSO_HORARIO` | `America/Sao_Paulo` | Fuso da barbearia |
 | `MAX_AGENDAMENTOS_POR_TELEFONE` | `2` | Agendamentos ativos por WhatsApp |
-| `PENDENTE_EXPIRA_HORAS` | `2` | Horas até um pedido não confirmado expirar |
+| `PENDENTE_EXPIRA_HORAS` | `2` | Horas de expediente até um pedido não confirmado expirar |
 | `BARBEIRO_WHATSAPP` | `5511999998888` | DDI + DDD + número, só dígitos |
 | `HORARIOS_ATENDIMENTO` | `1-5=09:00-18:30;6=09:00-12:00` | Expediente por dia (0=segunda … 6=domingo); dias fora da lista ficam fechados |
 | `DURACAO_SLOT_MIN` | `45` | Duração de cada horário |
@@ -133,6 +133,6 @@ e o índice **`UNIQUE (data, hora, slot_ativo)`**:
 ## Observações
 
 - Cada agendamento ocupa **um slot** de `DURACAO_SLOT_MIN` minutos, independentemente do serviço.
-- O pedido pendente expira em `PENDENTE_EXPIRA_HORAS` ou quando chega o horário marcado, o que vier antes. Remarcar renova o prazo.
+- O pedido pendente expira em `PENDENTE_EXPIRA_HORAS` de expediente (noite e dias fechados não contam) ou quando chega o horário marcado, o que vier antes. Remarcar renova o prazo.
 - O bloqueio de login vale por usuário. Rodar `create_admin.py` de novo desfaz o bloqueio.
 - O painel verifica novos pedidos a cada 20 s (badge pulsante, aviso na tela e contador na aba).
