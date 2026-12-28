@@ -253,25 +253,46 @@ def disponibilidade_mes(ano: int, mes: int, servico_id=None) -> dict:
 # ---------------------------------------------------------------------
 # Não há tarefa agendada: os vencidos são liberados sempre que a agenda é consultada ou alterada.
 # O prazo conta de atualizado_em, que num pendente só muda ao remarcar (a remarcação renova o prazo).
+# Só as horas de expediente contam: um pedido feito à noite ou em dia fechado não vence antes de
+# o barbeiro ter a chance de ver.
 def _expira_em(ag: dict) -> datetime:
-    prazo = ag["atualizado_em"] + timedelta(hours=current_app.config["PENDENTE_EXPIRA_HORAS"])
-    return min(prazo, datetime.combine(ag["data"], ag["hora"]))
+    """Prazo do pedido: PENDENTE_EXPIRA_HORAS de expediente ou o horário marcado, o que vier antes."""
+    cfg = current_app.config
+    horario_marcado = datetime.combine(ag["data"], ag["hora"])
+    restante = timedelta(hours=cfg["PENDENTE_EXPIRA_HORAS"])
+    inicio = ag["atualizado_em"]
+    dia = inicio.date()
+    while dia <= ag["data"]:
+        expediente = cfg["HORARIOS_SEMANA"].get(dia.weekday())
+        if expediente:
+            abre, fecha = (datetime.combine(dia, h) for h in expediente)
+            abre = max(abre, inicio)  # no dia do pedido, conta só a partir dele
+            if abre < fecha:
+                if restante <= fecha - abre:
+                    return min(abre + restante, horario_marcado)
+                restante -= fecha - abre
+        dia += timedelta(days=1)
+    return horario_marcado
 
 
 def expirar_pendentes() -> None:
     momento = agora()
-    limite = momento - timedelta(hours=current_app.config["PENDENTE_EXPIRA_HORAS"])
-    vencido = "status = 'pendente' AND (atualizado_em <= %s OR TIMESTAMP(data, hora) <= %s)"
     db = get_db()
     try:
         with db.cursor() as cur:
             # Consulta sem travar nada; o UPDATE só toca nas linhas vencidas
-            cur.execute(f"SELECT id FROM agendamentos WHERE {vencido} ORDER BY id", (limite, momento))
-            ids = [r["id"] for r in cur.fetchall()]
-            if ids:
+            cur.execute("SELECT id, data, hora, atualizado_em FROM agendamentos WHERE status = 'pendente' ORDER BY id")
+            vencidos = [
+                (ag["id"], ag["atualizado_em"])
+                for ag in map(_normalizar_linha, cur.fetchall())
+                if _expira_em(ag) <= momento
+            ]
+            if vencidos:
+                # Confere atualizado_em de novo: se foi remarcado nesse meio-tempo, o prazo renovou
                 cur.execute(
-                    f"UPDATE agendamentos SET status = 'expirado' WHERE id IN %s AND {vencido}",
-                    (ids, limite, momento),
+                    "UPDATE agendamentos SET status = 'expirado' "
+                    "WHERE status = 'pendente' AND (id, atualizado_em) IN %s",
+                    (vencidos,),
                 )
         db.commit()
     except pymysql.err.OperationalError as exc:
