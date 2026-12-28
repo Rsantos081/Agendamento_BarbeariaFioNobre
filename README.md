@@ -33,8 +33,6 @@ O horário fica guardado para ele enquanto o barbeiro não responde.
 - **Pedido sem resposta não prende a agenda.** Se o barbeiro não confirmar em até 2 horas de barbearia aberta, ou até chegar a hora marcada, o horário volta a ficar livre.
 - **Só aparecem os dias e horários em que a barbearia atende.**
 
-Daqui para baixo, o conteúdo é técnico, para quem vai instalar ou mexer no sistema.
-
 ## Stack
 
 | Camada | Tecnologia |
