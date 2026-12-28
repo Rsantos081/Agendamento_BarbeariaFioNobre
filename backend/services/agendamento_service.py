@@ -6,8 +6,10 @@ import pymysql
 from flask import current_app
 
 from db import get_db
+from relogio import agora
 
 STATUS_ATIVOS = ("pendente", "confirmado")
+MSG_EXPIRADO = "Esse pedido expirou e o horário foi liberado. Combine um novo horário com o cliente."
 
 # Códigos de erro do MySQL
 ER_DUP_ENTRY = 1062
@@ -36,6 +38,10 @@ class NaoEncontrado(ErroNegocio):
 
 class ConflitoHorario(ErroNegocio):
     status_http = 409
+
+
+class LimiteAtingido(ErroNegocio):
+    status_http = 429
 
 
 # ---------------------------------------------------------------------
@@ -67,6 +73,9 @@ def serializar(ag: dict) -> dict:
         "hora": ag["hora"].strftime("%H:%M"),
         "status": ag["status"],
         "criado_em": ag["criado_em"].isoformat(sep=" ", timespec="minutes"),
+        "expira_em": (
+            _expira_em(ag).isoformat(sep=" ", timespec="minutes") if ag["status"] == "pendente" else None
+        ),
     }
 
 
@@ -175,11 +184,11 @@ def gerar_slots(d: date) -> list[time]:
 
 
 def _slot_no_passado(d: date, h: time) -> bool:
-    return datetime.combine(d, h) <= datetime.now()
+    return datetime.combine(d, h) <= agora()
 
 
 def _data_dentro_do_limite(d: date) -> bool:
-    hoje = date.today()
+    hoje = agora().date()
     return hoje <= d <= hoje + timedelta(days=current_app.config["DIAS_ANTECEDENCIA_MAX"])
 
 
@@ -188,6 +197,7 @@ def disponibilidade_dia(d: date, servico_id=None) -> dict:
 
     Com servico_id, o dia fica fechado se o serviço não é atendido nesse dia da semana.
     """
+    expirar_pendentes()
     servico = _servico_opcional(servico_id)
     disponivel = _data_dentro_do_limite(d) and servico_atende_no_dia(servico, d)
     slots = gerar_slots(d) if disponivel else []
@@ -214,17 +224,17 @@ def disponibilidade_dia(d: date, servico_id=None) -> dict:
 
 def disponibilidade_mes(ano: int, mes: int, servico_id=None) -> dict:
     """Resumo por dia do mês (para colorir o calendário do cliente)."""
+    expirar_pendentes()
     servico = _servico_opcional(servico_id)
     _, ultimo = calendar.monthrange(ano, mes)
     inicio, fim = date(ano, mes, 1), date(ano, mes, ultimo)
 
     with get_db().cursor() as cur:
         cur.execute(
-            "SELECT data, COUNT(*) AS total FROM agendamentos "
-            "WHERE data BETWEEN %s AND %s AND slot_ativo = 1 GROUP BY data",
+            "SELECT data, hora FROM agendamentos WHERE data BETWEEN %s AND %s AND slot_ativo = 1",
             (inicio, fim),
         )
-        ocupados_por_dia = {r["data"]: r["total"] for r in cur.fetchall()}
+        ocupados = {(r["data"], _para_time(r["hora"])) for r in cur.fetchall()}
 
     dias = []
     for n in range(1, ultimo + 1):
@@ -232,9 +242,42 @@ def disponibilidade_mes(ano: int, mes: int, servico_id=None) -> dict:
         disponivel = _data_dentro_do_limite(d) and servico_atende_no_dia(servico, d)
         slots = gerar_slots(d) if disponivel else []
         futuros = [h for h in slots if not _slot_no_passado(d, h)]
-        livres = max(len(futuros) - ocupados_por_dia.get(d, 0), 0) if futuros else 0
+        # Só desconta reservas de horários que ainda vão acontecer
+        livres = sum((d, h) not in ocupados for h in futuros)
         dias.append({"data": d.isoformat(), "aberto": bool(futuros), "livres": livres})
     return {"ano": ano, "mes": mes, "dias": dias}
+
+
+# ---------------------------------------------------------------------
+# Expiração dos pedidos pendentes
+# ---------------------------------------------------------------------
+# Não há tarefa agendada: os vencidos são liberados sempre que a agenda é consultada ou alterada.
+# O prazo conta de atualizado_em, que num pendente só muda ao remarcar (a remarcação renova o prazo).
+def _expira_em(ag: dict) -> datetime:
+    prazo = ag["atualizado_em"] + timedelta(hours=current_app.config["PENDENTE_EXPIRA_HORAS"])
+    return min(prazo, datetime.combine(ag["data"], ag["hora"]))
+
+
+def expirar_pendentes() -> None:
+    momento = agora()
+    limite = momento - timedelta(hours=current_app.config["PENDENTE_EXPIRA_HORAS"])
+    vencido = "status = 'pendente' AND (atualizado_em <= %s OR TIMESTAMP(data, hora) <= %s)"
+    db = get_db()
+    try:
+        with db.cursor() as cur:
+            # Consulta sem travar nada; o UPDATE só toca nas linhas vencidas
+            cur.execute(f"SELECT id FROM agendamentos WHERE {vencido} ORDER BY id", (limite, momento))
+            ids = [r["id"] for r in cur.fetchall()]
+            if ids:
+                cur.execute(
+                    f"UPDATE agendamentos SET status = 'expirado' WHERE id IN %s AND {vencido}",
+                    (ids, limite, momento),
+                )
+        db.commit()
+    except pymysql.err.OperationalError as exc:
+        db.rollback()
+        if not _erro_de_concorrencia(exc):
+            raise  # em disputa com outra requisição, a próxima consulta expira
 
 
 # ---------------------------------------------------------------------
@@ -242,7 +285,7 @@ def disponibilidade_mes(ano: int, mes: int, servico_id=None) -> dict:
 # ---------------------------------------------------------------------
 _SELECT_AGENDAMENTO = """
     SELECT a.id, a.cliente_nome, a.cliente_whatsapp, a.servico_id, a.data, a.hora,
-           a.status, a.criado_em, s.nome AS servico_nome, s.preco AS servico_preco
+           a.status, a.criado_em, a.atualizado_em, s.nome AS servico_nome, s.preco AS servico_preco
       FROM agendamentos a
       JOIN servicos s ON s.id = a.servico_id
 """
@@ -264,6 +307,7 @@ def buscar_agendamento(ag_id: int, cur=None) -> dict:
 
 
 def listar_mes(ano: int, mes: int) -> list[dict]:
+    expirar_pendentes()
     _, ultimo = calendar.monthrange(ano, mes)
     with get_db().cursor() as cur:
         cur.execute(
@@ -273,7 +317,15 @@ def listar_mes(ano: int, mes: int) -> list[dict]:
         return [_normalizar_linha(r) for r in cur.fetchall()]
 
 
+def ultimo_pedido_id() -> int:
+    """Id do pedido mais recente (o painel compara para avisar que chegou pedido novo)."""
+    with get_db().cursor() as cur:
+        cur.execute("SELECT COALESCE(MAX(id), 0) AS id FROM agendamentos")
+        return cur.fetchone()["id"]
+
+
 def contar_pendentes() -> int:
+    expirar_pendentes()
     with get_db().cursor() as cur:
         cur.execute("SELECT COUNT(*) AS total FROM agendamentos WHERE status = 'pendente'")
         return cur.fetchone()["total"]
@@ -294,6 +346,20 @@ def _validar_slot(d: date, h: time) -> None:
 def _erro_de_concorrencia(exc: Exception) -> bool:
     codigo = exc.args[0] if exc.args else None
     return codigo in (ER_DUP_ENTRY, ER_LOCK_DEADLOCK, ER_LOCK_WAIT_TIMEOUT)
+
+
+def _verificar_limite_telefone(cur, whatsapp: str) -> None:
+    maximo = current_app.config["MAX_AGENDAMENTOS_POR_TELEFONE"]
+    cur.execute(
+        "SELECT COUNT(*) AS total FROM agendamentos "
+        "WHERE cliente_whatsapp = %s AND slot_ativo = 1 AND TIMESTAMP(data, hora) > %s",
+        (whatsapp, agora()),
+    )
+    if cur.fetchone()["total"] >= maximo:
+        raise LimiteAtingido(
+            f"Esse WhatsApp já atingiu o limite de agendamentos ativos ({maximo}). "
+            "Para marcar outro ou mudar um horário, fale com a barbearia."
+        )
 
 
 # ---------------------------------------------------------------------
@@ -317,14 +383,25 @@ def criar_agendamento(nome: str, whatsapp: str, servico_id, data_txt: str, hora_
         raise ErroValidacao(f"O serviço \"{servico['nome']}\" não é atendido nesse dia. Escolha outra data.")
     _validar_slot(d, h)
 
-    # ---- transação: trava o slot e insere ----
+    expirar_pendentes()
+
+    # ---- transação: confere o limite e o slot, e insere ----
     db = get_db()
+    trava_telefone = f"agendamento_tel_{whatsapp}"
     try:
+        # Um pedido por vez para o mesmo telefone: pedidos simultâneos não furam o limite.
+        # (Se a requisição cair no meio, o MySQL solta a trava ao fechar a conexão.)
+        with db.cursor() as cur:
+            cur.execute("SELECT GET_LOCK(%s, 10) AS ok", (trava_telefone,))
+            if cur.fetchone()["ok"] != 1:
+                raise LimiteAtingido("Já estamos processando um pedido seu. Tente de novo em instantes.")
         db.begin()
         with db.cursor() as cur:
-            # Trava (row/gap lock) o slot ativo desta data+hora durante a transação
+            _verificar_limite_telefone(cur, whatsapp)
+            # Sem FOR UPDATE: num horário livre ele travaria também os vizinhos, e pedidos
+            # simultâneos para horários diferentes receberiam um falso "já reservado"
             cur.execute(
-                "SELECT id FROM agendamentos WHERE data = %s AND hora = %s AND slot_ativo = 1 FOR UPDATE",
+                "SELECT id FROM agendamentos WHERE data = %s AND hora = %s AND slot_ativo = 1",
                 (d, h),
             )
             if cur.fetchone():
@@ -340,9 +417,6 @@ def criar_agendamento(nome: str, whatsapp: str, servico_id, data_txt: str, hora_
             ag = buscar_agendamento(novo_id, cur)
         db.commit()
         return ag
-    except ConflitoHorario:
-        db.rollback()
-        raise
     except (pymysql.err.IntegrityError, pymysql.err.OperationalError) as exc:
         db.rollback()
         if _erro_de_concorrencia(exc):
@@ -351,6 +425,10 @@ def criar_agendamento(nome: str, whatsapp: str, servico_id, data_txt: str, hora_
     except Exception:
         db.rollback()
         raise
+    finally:
+        if db.open:
+            with db.cursor() as cur:
+                cur.execute("SELECT RELEASE_LOCK(%s)", (trava_telefone,))
 
 
 # ---------------------------------------------------------------------
@@ -366,6 +444,7 @@ def alterar_status(ag_id: int, novo_status: str) -> dict:
     if novo_status not in _TRANSICOES:
         raise ErroValidacao("Status inválido.")
 
+    expirar_pendentes()
     db = get_db()
     try:
         db.begin()
@@ -374,6 +453,8 @@ def alterar_status(ag_id: int, novo_status: str) -> dict:
             linha = cur.fetchone()
             if not linha:
                 raise NaoEncontrado("Agendamento não encontrado.")
+            if linha["status"] == "expirado":
+                raise ErroValidacao(MSG_EXPIRADO)
             if linha["status"] not in _TRANSICOES[novo_status]:
                 raise ErroValidacao(
                     f"Não é possível mudar de '{linha['status']}' para '{novo_status}'."
@@ -401,6 +482,7 @@ def remarcar(ag_id: int, data_txt: str, hora_txt: str) -> tuple[dict, date, time
     nova_hora = parse_hora(hora_txt)
     _validar_slot(nova_data, nova_hora)
 
+    expirar_pendentes()
     db = get_db()
     try:
         db.begin()
@@ -411,6 +493,8 @@ def remarcar(ag_id: int, data_txt: str, hora_txt: str) -> tuple[dict, date, time
             atual = cur.fetchone()
             if not atual:
                 raise NaoEncontrado("Agendamento não encontrado.")
+            if atual["status"] == "expirado":
+                raise ErroValidacao(MSG_EXPIRADO)
             if atual["status"] not in STATUS_ATIVOS:
                 raise ErroValidacao("Só é possível remarcar agendamentos pendentes ou confirmados.")
 
@@ -418,10 +502,10 @@ def remarcar(ag_id: int, data_txt: str, hora_txt: str) -> tuple[dict, date, time
             if (data_antiga, hora_antiga) == (nova_data, nova_hora):
                 raise ErroValidacao("Escolha um dia ou horário diferente do atual.")
 
-            # Trava o slot de destino e verifica se está livre
+            # Verifica se o destino está livre (o UNIQUE garante contra corrida)
             cur.execute(
                 "SELECT id FROM agendamentos "
-                "WHERE data = %s AND hora = %s AND slot_ativo = 1 AND id <> %s FOR UPDATE",
+                "WHERE data = %s AND hora = %s AND slot_ativo = 1 AND id <> %s",
                 (nova_data, nova_hora, ag_id),
             )
             if cur.fetchone():

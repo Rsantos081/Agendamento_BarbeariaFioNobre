@@ -24,6 +24,7 @@ backend/
   app.py                 Cria o app, CORS, handlers de erro, serve o frontend
   config.py              Lê o .env
   db.py                  Conexão MySQL por requisição
+  relogio.py             Data e hora no fuso da barbearia
   create_admin.py        Cria/atualiza login do barbeiro
   routes/                Camada HTTP
   services/              Regras de negócio (agendamento, whatsapp, auth)
@@ -61,10 +62,19 @@ frontend/                index.html (cliente), admin/ (login + painel), css/, js
 > O Flask já serve o frontend. Se preferir rodar o frontend separado (ex.: Live Server na porta 5500),
 > a API continua em `:5000` e o CORS libera as origens listadas em `CORS_ORIGINS`.
 
+> Para colocar no ar, siga o [PUBLICAR.md](PUBLICAR.md).
+
 ## Configuração (`backend/.env`)
 
 | Variável | Exemplo | Descrição |
 |---|---|---|
+| `SECRET_KEY` | 64 caracteres aleatórios | **Obrigatória** (mínimo de 32); sem ela o sistema não inicia |
+| `COOKIE_SEGURO` | `1` | `1` no site publicado (HTTPS), `0` no computador |
+| `LOGIN_MAX_FALHAS` / `LOGIN_BLOQUEIO_MIN` | `5` / `15` | Senhas erradas até bloquear / minutos de bloqueio |
+| `DB_SSL` / `DB_SSL_CA` | `0` / vazio | `1` se o banco online exigir TLS / certificado do provedor |
+| `FUSO_HORARIO` | `America/Sao_Paulo` | Fuso da barbearia |
+| `MAX_AGENDAMENTOS_POR_TELEFONE` | `2` | Agendamentos ativos por WhatsApp |
+| `PENDENTE_EXPIRA_HORAS` | `2` | Horas até um pedido não confirmado expirar |
 | `BARBEIRO_WHATSAPP` | `5511999998888` | DDI + DDD + número, só dígitos |
 | `HORARIOS_ATENDIMENTO` | `1-5=09:00-18:30;6=09:00-12:00` | Expediente por dia (0=segunda … 6=domingo); dias fora da lista ficam fechados |
 | `DURACAO_SLOT_MIN` | `45` | Duração de cada horário |
@@ -84,6 +94,8 @@ Bancos criados antes dessa versão precisam rodar `database/migracao_001_detalhe
 
 **Tabela de preços (migração 002):** bancos já existentes devem rodar `database/migracao_002_tabela_precos.sql` uma vez. Ela desativa os serviços antigos (sem apagar, para manter o histórico) e cadastra os novos. Cada serviço tem uma `categoria` (`avulso` = agendável, `adicional` = pedido no atendimento, `mensal` = plano contratado pelo WhatsApp) e, opcionalmente, `dias_semana` (ex.: `1,2,3` = terça a quinta): o calendário do cliente só libera esses dias.
 
+**Expiração e bloqueio de login (migração 003):** bancos já existentes devem rodar `database/migracao_003_expiracao_e_login.sql` uma vez, antes de abrir esta versão.
+
 ## API REST
 
 **Pública**
@@ -94,7 +106,7 @@ Bancos criados antes dessa versão precisam rodar `database/migracao_001_detalhe
 | GET | `/api/estabelecimento` | Endereço + link do Maps, atendimento, pagamentos, redes sociais, contato (wa.me e tel:) |
 | GET | `/api/disponibilidade/mes?mes=AAAA-MM` | Resumo do mês (dias abertos / vagas) |
 | GET | `/api/disponibilidade?data=AAAA-MM-DD` | Horários do dia: `livre`, `pendente`, `ocupado`, `indisponivel` |
-| POST | `/api/agendamentos` | Cria pedido **pendente**. `201` com `whatsapp_url` ou **`409 Conflict`** se o horário já estiver reservado |
+| POST | `/api/agendamentos` | Cria pedido **pendente**. `201` com `whatsapp_url` ou **`409 Conflict`** se o horário já estiver reservado; `429` se o telefone atingiu o limite |
 
 Corpo do POST: `{"nome", "whatsapp", "servico_id", "data": "AAAA-MM-DD", "hora": "HH:MM"}`
 
@@ -102,25 +114,25 @@ Corpo do POST: `{"nome", "whatsapp", "servico_id", "data": "AAAA-MM-DD", "hora":
 
 | Método | Rota | Descrição |
 |---|---|---|
-| POST | `/api/admin/login` / `/api/admin/logout` | Sessão |
+| POST | `/api/admin/login` / `/api/admin/logout` | Sessão (login: `429` após muitas senhas erradas) |
 | GET | `/api/admin/me` | Usuário logado |
-| GET | `/api/admin/pendentes` | Total de pendentes (badge) |
+| GET | `/api/admin/pendentes` | Total de pendentes (badge) e nº do último pedido |
 | GET | `/api/admin/agendamentos?mes=AAAA-MM` | Agendamentos do mês agrupados por dia, cada um com `whatsapp_url` |
 | PATCH | `/api/admin/agendamentos/<id>/confirmar` | Pendente → confirmado; retorna `whatsapp_url` de confirmação |
 | PATCH | `/api/admin/agendamentos/<id>/cancelar` | Pendente/confirmado → cancelado; libera o horário; retorna `whatsapp_url` de aviso |
 
 ## Como funciona a trava de horário
 
-A tabela `agendamentos` tem a coluna gerada `slot_ativo` (= `1` se `pendente`/`confirmado`, `NULL` se `cancelado`)
+A tabela `agendamentos` tem a coluna gerada `slot_ativo` (= `1` se `pendente`/`confirmado`, `NULL` se `cancelado` ou `expirado`)
 e o índice **`UNIQUE (data, hora, slot_ativo)`**:
 
 - Só pode existir **um** agendamento ativo por data+horário — garantido pelo próprio MySQL, mesmo com
-  pedidos simultâneos. O `POST` também roda em transação com `SELECT … FOR UPDATE`; qualquer colisão
-  (duplicidade ou deadlock) vira **409 Conflict**.
-- Ao recusar/cancelar, `slot_ativo` vira `NULL` e o horário fica **livre automaticamente**.
+  pedidos simultâneos. Qualquer colisão vira **409 Conflict**.
+- Ao recusar, cancelar ou expirar, `slot_ativo` vira `NULL` e o horário fica **livre automaticamente**.
 
 ## Observações
 
 - Cada agendamento ocupa **um slot** de `DURACAO_SLOT_MIN` minutos, independentemente do serviço.
-- O pedido pendente fica reservado até o barbeiro confirmar ou recusar (não expira sozinho).
+- O pedido pendente expira em `PENDENTE_EXPIRA_HORAS` ou quando chega o horário marcado, o que vier antes. Remarcar renova o prazo.
+- O bloqueio de login vale por usuário. Rodar `create_admin.py` de novo desfaz o bloqueio.
 - O painel verifica novos pedidos a cada 20 s (badge pulsante, aviso na tela e contador na aba).

@@ -79,6 +79,17 @@ def mensagem_cancelamento(ag: dict) -> str:
     )
 
 
+def mensagem_expirado(ag: dict) -> str:
+    """Pedido que venceu sem confirmação."""
+    return (
+        f"Olá, {ag['cliente_nome']}.\n\n"
+        f"Seu pedido de {ag['servico_nome']} para {_fmt_data(ag['data'])} às {_fmt_hora(ag['hora'])} "
+        f"expirou antes de ser confirmado, e o horário foi liberado.\n\n"
+        f"Se ainda tiver interesse, escolha um novo horário pelo nosso site ou responda esta mensagem. "
+        f"Desculpe o transtorno!"
+    )
+
+
 def mensagem_contato_pendente(ag: dict) -> str:
     """Contato sobre um pedido ainda pendente."""
     return (
@@ -110,6 +121,8 @@ def mensagem_por_status(ag: dict) -> str:
         return mensagem_confirmacao(ag)
     if ag["status"] == "cancelado":
         return mensagem_cancelamento(ag)
+    if ag["status"] == "expirado":
+        return mensagem_expirado(ag)
     return mensagem_contato_pendente(ag)
 
 
