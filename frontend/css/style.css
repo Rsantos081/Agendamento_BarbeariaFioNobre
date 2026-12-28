@@ -447,6 +447,7 @@ a { color: var(--ouro); }
 .ag-servico { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .ag-preco { color: var(--ouro); font-weight: 600; white-space: nowrap; }
 .ag-l3 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: .76rem; color: #8a8a8a; }
+.ag-l3 .ag-prazo { color: var(--st-pendente); }
 .ag-l3 > span { display: inline-flex; align-items: center; gap: 5px; }
 .ag-sep { color: #4a4a4a; }
 
@@ -461,15 +462,16 @@ a { color: var(--ouro); }
 .ag-pill.pendente   { --pc: var(--st-pendente);   --pbg: var(--st-pendente-bg);   --pb: var(--st-pendente-borda); }
 .ag-pill.confirmado { --pc: var(--st-confirmado); --pbg: var(--st-confirmado-bg); --pb: var(--st-confirmado-borda); }
 .ag-pill.cancelado  { --pc: var(--st-cancelado);  --pbg: var(--st-cancelado-bg);  --pb: var(--st-cancelado-borda); }
+.ag-pill.expirado   { --pc: #a8a8a8; --pbg: rgba(168, 168, 168, .12); --pb: rgba(168, 168, 168, .35); }
 .ag-pill.novo { --pc: #111; --pbg: #fff; --pb: #fff; }
 .ag-pill.novo::before { display: none; }
 
-/* Cancelados: só os dados do cliente ficam apagados (etiqueta e botões seguem normais) */
-.agendamento.cancelado .ag-hora,
-.agendamento.cancelado .ag-nome,
-.agendamento.cancelado .ag-l2,
-.agendamento.cancelado .ag-l3 { opacity: .5; }
-.agendamento.cancelado .ag-hora { text-decoration: line-through; text-decoration-thickness: 1px; }
+/* Cancelados e expirados: só os dados do cliente ficam apagados (etiqueta e botões seguem normais) */
+.agendamento:is(.cancelado, .expirado) .ag-hora,
+.agendamento:is(.cancelado, .expirado) .ag-nome,
+.agendamento:is(.cancelado, .expirado) .ag-l2,
+.agendamento:is(.cancelado, .expirado) .ag-l3 { opacity: .5; }
+.agendamento:is(.cancelado, .expirado) .ag-hora { text-decoration: line-through; text-decoration-thickness: 1px; }
 
 /* Botões do card: contorno discreto */
 .ag-acoes { display: flex; align-items: center; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }

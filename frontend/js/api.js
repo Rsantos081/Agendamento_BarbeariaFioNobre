@@ -1,5 +1,8 @@
 /* Wrapper simples do fetch() para consumir a API REST. */
-const API_BASE = window.location.port === "5000" ? "" : "http://127.0.0.1:5000";
+// Publicado, o Flask serve o site e a API no mesmo endereço, então o caminho é relativo.
+// Só no computador, com o frontend em outra porta (ex.: Live Server), aponta para o Flask na 5000.
+const RODANDO_LOCAL = ["localhost", "127.0.0.1", ""].includes(window.location.hostname);
+const API_BASE = RODANDO_LOCAL && window.location.port !== "5000" ? "http://127.0.0.1:5000" : "";
 
 class ApiErro extends Error {
   constructor(mensagem, status) {

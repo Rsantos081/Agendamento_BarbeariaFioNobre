@@ -1,10 +1,33 @@
 """Configurações da aplicação, lidas do arquivo .env."""
 import os
 from datetime import time
+from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 
 load_dotenv(os.path.join(os.path.dirname(__file__), ".env"))
+
+
+def _secret_key() -> str:
+    """A chave assina o login do painel: quem a conhece entra sem senha. Por isso não há valor padrão."""
+    chave = os.getenv("SECRET_KEY", "").strip()
+    if len(chave) < 32 or "troque" in chave.lower():
+        raise RuntimeError(
+            "SECRET_KEY ausente ou fraca no backend/.env (mínimo de 32 caracteres). Gere uma com: "
+            'python -c "import secrets; print(secrets.token_hex(32))"'
+        )
+    return chave
+
+
+def _ligado(nome: str) -> bool:
+    return os.getenv(nome, "").strip().lower() in ("1", "true", "sim")
+
+
+def _inteiro_positivo(nome: str, padrao: int) -> int:
+    valor = int(os.getenv(nome, str(padrao)))
+    if valor < 1:
+        raise ValueError(f"{nome} precisa ser 1 ou mais.")
+    return valor
 
 
 def _hora(valor: str) -> time:
@@ -44,12 +67,15 @@ def _horarios_semana() -> dict[int, tuple[time, time]]:
 
 
 class Config:
-    SECRET_KEY = os.getenv("SECRET_KEY", "dev-inseguro-troque-no-env")
+    SECRET_KEY = _secret_key()
 
     # Sessão (autenticação do painel)
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
+    SESSION_COOKIE_SECURE = _ligado("COOKIE_SEGURO")  # 1 no site publicado (HTTPS)
     PERMANENT_SESSION_LIFETIME = 60 * 60 * 8  # 8 horas
+    LOGIN_MAX_FALHAS = _inteiro_positivo("LOGIN_MAX_FALHAS", 5)
+    LOGIN_BLOQUEIO_MIN = _inteiro_positivo("LOGIN_BLOQUEIO_MIN", 15)
 
     # MySQL
     DB_HOST = os.getenv("DB_HOST", "localhost")
@@ -57,14 +83,19 @@ class Config:
     DB_USER = os.getenv("DB_USER", "root")
     DB_PASSWORD = os.getenv("DB_PASSWORD", "")
     DB_NAME = os.getenv("DB_NAME", "barbearia")
+    DB_SSL = _ligado("DB_SSL")              # 1 para bancos online que exigem TLS
+    DB_SSL_CA = os.getenv("DB_SSL_CA", "")  # certificado do provedor, se ele fornecer um
 
     # Barbearia
     BARBEARIA_NOME = os.getenv("BARBEARIA_NOME", "Fio Nobre Barbearia")
     BARBEIRO_WHATSAPP = os.getenv("BARBEIRO_WHATSAPP", "")
+    FUSO_HORARIO = ZoneInfo(os.getenv("FUSO_HORARIO", "America/Sao_Paulo"))
     HORARIOS_SEMANA = _horarios_semana()          # {dia: (abertura, fechamento)}
     DIAS_FUNCIONAMENTO = set(HORARIOS_SEMANA)
     DURACAO_SLOT_MIN = int(os.getenv("DURACAO_SLOT_MIN", "45"))
     DIAS_ANTECEDENCIA_MAX = int(os.getenv("DIAS_ANTECEDENCIA_MAX", "60"))
+    MAX_AGENDAMENTOS_POR_TELEFONE = _inteiro_positivo("MAX_AGENDAMENTOS_POR_TELEFONE", 2)
+    PENDENTE_EXPIRA_HORAS = _inteiro_positivo("PENDENTE_EXPIRA_HORAS", 2)
 
     # Estabelecimento (seção institucional do site)
     ENDERECO = os.getenv("ENDERECO", "")

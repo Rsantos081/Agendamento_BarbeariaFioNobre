@@ -1,8 +1,7 @@
 """Rotas do painel do barbeiro (protegidas por login)."""
-from datetime import date
-
 from flask import Blueprint, jsonify, request
 
+from relogio import agora
 from routes.public_routes import _parse_mes
 from services import agendamento_service as ags
 from services import auth_service as auth
@@ -61,13 +60,13 @@ def me():
 @admin_bp.get("/pendentes")
 @auth.login_obrigatorio
 def pendentes():
-    return jsonify({"total": ags.contar_pendentes()})
+    return jsonify({"total": ags.contar_pendentes(), "ultimo_id": ags.ultimo_pedido_id()})
 
 
 @admin_bp.get("/agendamentos")
 @auth.login_obrigatorio
 def agendamentos_do_mes():
-    mes_txt = request.args.get("mes") or date.today().strftime("%Y-%m")
+    mes_txt = request.args.get("mes") or agora().strftime("%Y-%m")
     ano, mes = _parse_mes(mes_txt)
 
     por_dia: dict[str, list] = {}
@@ -78,6 +77,7 @@ def agendamentos_do_mes():
         {
             "mes": f"{ano:04d}-{mes:02d}",
             "pendentes_total": ags.contar_pendentes(),
+            "ultimo_id": ags.ultimo_pedido_id(),
             "dias": [{"data": d, "agendamentos": lista} for d, lista in por_dia.items()],
         }
     )

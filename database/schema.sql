@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS servicos (
 
 -- ---------------------------------------------------------------------
 -- Agendamentos
---   slot_ativo = 1 quando pendente/confirmado, NULL quando cancelado.
+--   slot_ativo = 1 quando pendente/confirmado, NULL quando cancelado/expirado.
 --   O índice UNIQUE (data, hora, slot_ativo) garante, no próprio banco,
 --   que só exista UM agendamento ativo por horário. Como o MySQL aceita
 --   vários NULL num índice único, os cancelados não bloqueiam o slot.
@@ -47,13 +47,24 @@ CREATE TABLE IF NOT EXISTS agendamentos (
   servico_id        INT          NOT NULL,
   data              DATE         NOT NULL,
   hora              TIME         NOT NULL,
-  status            ENUM('pendente','confirmado','cancelado') NOT NULL DEFAULT 'pendente',
+  status            ENUM('pendente','confirmado','cancelado','expirado') NOT NULL DEFAULT 'pendente',
   slot_ativo        TINYINT AS (IF(status IN ('pendente','confirmado'), 1, NULL)) STORED,
   criado_em         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   atualizado_em     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_agendamento_servico FOREIGN KEY (servico_id) REFERENCES servicos(id),
   UNIQUE KEY uq_slot_ativo (data, hora, slot_ativo),
-  KEY idx_data_status (data, status)
+  KEY idx_data_status (data, status),
+  KEY idx_whatsapp (cliente_whatsapp),
+  KEY idx_status (status)
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
+-- Senhas erradas por usuário (bloqueio temporário do login)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS tentativas_login (
+  usuario    VARCHAR(50) NOT NULL PRIMARY KEY,
+  falhas     INT         NOT NULL DEFAULT 0,
+  ultima_em  DATETIME    NOT NULL
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------

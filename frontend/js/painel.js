@@ -9,9 +9,10 @@ const estado = {
   idsConhecidos: null,  // Set com ids já vistos (para marcar "NOVO")
   idsNovos: new Set(),
   ultimoTotalPendentes: null,
+  ultimoIdPedido: null, // maior nº de pedido já visto (para avisar de pedido novo)
 };
 
-const ROTULO_STATUS = { pendente: "Pendente", confirmado: "Confirmado", cancelado: "Cancelado" };
+const ROTULO_STATUS = { pendente: "Pendente", confirmado: "Confirmado", cancelado: "Cancelado", expirado: "Expirado" };
 
 /* ===================== Autenticação ===================== */
 function tratarErro(e) {
@@ -51,6 +52,7 @@ async function carregarMes() {
     $("alerta").replaceChildren();
     estado.dias = resp.dias;
     marcarNovos(resp.dias);
+    estado.ultimoIdPedido = resp.ultimo_id;
     atualizarBadge(resp.pendentes_total);
     renderizar();
   } catch (e) {
@@ -80,6 +82,7 @@ function renderizar() {
   $("tot-pendente").textContent = contar("pendente");
   $("tot-confirmado").textContent = contar("confirmado");
   $("tot-cancelado").textContent = contar("cancelado");
+  $("tot-expirado").textContent = contar("expirado");
 
   const hojeIso = isoLocal(new Date());
   const blocos = [];
@@ -184,6 +187,9 @@ function cartaoAgendamento(ag) {
         el("span", {}, `Pedido nº ${ag.id}`),
         sep(),
         el("span", { title: "Solicitado em" }, `${criadoData} ${criadoHora}`),
+        ag.expira_em && sep(),
+        ag.expira_em && el("span", { class: "ag-prazo", title: "Depois disso o horário é liberado" },
+          `Confirmar até ${ag.expira_em.slice(8, 10)}/${ag.expira_em.slice(5, 7)} ${ag.expira_em.slice(11, 16)}`),
       ),
     ),
     el("div", { class: "ag-acoes" }, acoes),
@@ -211,6 +217,7 @@ async function mudarStatus(ag, acao) {
     });
     await carregarMes();
   } catch (e) {
+    if (e.status === 400) await carregarMes(); // ex.: o pedido expirou com o painel aberto
     tratarErro(e);
   }
 }
@@ -385,14 +392,13 @@ function atualizarBadge(total) {
 
 async function verificarPendentes() {
   try {
-    const { total } = await api("/api/admin/pendentes");
-    const anterior = estado.ultimoTotalPendentes;
-    if (anterior !== null && total > anterior) {
-      mostrarToast(`🔔 Novo pedido recebido! (${total} pendente${total > 1 ? "s" : ""})`);
-      await carregarMes();
-    } else {
-      atualizarBadge(total);
+    const { total, ultimo_id: ultimoId } = await api("/api/admin/pendentes");
+    // Compara pelo nº do pedido: o total pode não mudar se um pedido expira quando outro chega
+    const chegouPedido = estado.ultimoIdPedido !== null && ultimoId > estado.ultimoIdPedido;
+    if (chegouPedido) {
+      mostrarToast(`🔔 Novo pedido recebido! (${total} pendente${total === 1 ? "" : "s"})`);
     }
+    if (chegouPedido || total !== estado.ultimoTotalPendentes) await carregarMes();
   } catch (e) {
     if (e.status === 401) tratarErro(e);
   }

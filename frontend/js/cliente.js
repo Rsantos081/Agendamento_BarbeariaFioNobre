@@ -368,6 +368,9 @@ function mostrarSucesso(resp) {
     el("div", {}, el("strong", {}, "Horário: "), ag.hora),
     el("div", {}, el("strong", {}, "Status: "), el("span", { class: "etiqueta pendente" }, "Pendente")),
   );
+  const [dataPrazo, horaPrazo] = ag.expira_em.split(" ");
+  $("prazo-pedido").textContent =
+    `Se não for confirmado até ${horaPrazo} de ${formatarDataCurta(dataPrazo)}, o pedido expira e o horário volta a ficar livre.`;
   $("btn-whatsapp").href = resp.whatsapp_url; // link montado pelo backend
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
