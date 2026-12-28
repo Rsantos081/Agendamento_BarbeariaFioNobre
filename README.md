@@ -7,6 +7,34 @@ Sistema web de agendamento com duas interfaces:
 
 As notificações usam **links `wa.me` com mensagem pré-preenchida** (sem API paga), montados pelo backend.
 
+## Como funciona
+
+Pense numa agenda de papel no balcão da barbearia, só que na internet: o cliente vê os horários livres
+e pede o dele pelo celular, e o barbeiro só precisa dizer "sim" ou "não".
+
+**Para o cliente**
+
+1. Abre o link da barbearia no celular. Não precisa instalar nada nem criar conta.
+2. Escolhe o serviço, por exemplo corte e barba, já vendo o preço.
+3. Escolhe o dia e um dos horários livres.
+4. Informa o nome e o WhatsApp e envia o pedido.
+
+O horário fica guardado para ele enquanto o barbeiro não responde.
+
+**Para o barbeiro**
+
+1. Entra no painel, que é só dele e tem senha.
+2. Vê os pedidos que chegaram e escolhe: confirmar, recusar ou mudar o horário.
+3. O sistema já deixa a mensagem para o cliente escrita. É só conferir e enviar pelo WhatsApp.
+
+**O que o sistema cuida sozinho**
+
+- **Dois clientes nunca ficam com o mesmo horário.** Se os dois tentarem juntos, só o primeiro consegue, e o outro é avisado para escolher um novo.
+- **Pedido sem resposta não prende a agenda.** Se o barbeiro não confirmar em até 2 horas de barbearia aberta, ou até chegar a hora marcada, o horário volta a ficar livre.
+- **Só aparecem os dias e horários em que a barbearia atende.**
+
+Daqui para baixo, o conteúdo é técnico, para quem vai instalar ou mexer no sistema.
+
 ## Stack
 
 | Camada | Tecnologia |
